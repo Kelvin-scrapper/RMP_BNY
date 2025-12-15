@@ -1,6 +1,7 @@
 import os
 import time
 import requests
+import winreg
 
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support.ui import WebDriverWait
@@ -20,9 +21,28 @@ os.makedirs(DOWNLOAD_DIR, exist_ok=True)
 # Set to False to see the browser actions (useful for debugging).
 HEADLESS_MODE = True
 
+def get_chrome_version():
+    """Get the installed Chrome version from Windows registry."""
+    try:
+        # Try to read Chrome version from registry
+        key = winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Google\Chrome\BLBeacon")
+        version, _ = winreg.QueryValueEx(key, "version")
+        winreg.CloseKey(key)
+        major_version = version.split('.')[0]
+        print(f"Detected Chrome version: {version} (major: {major_version})")
+        return int(major_version)
+    except Exception as e:
+        print(f"Could not read Chrome version from registry: {e}")
+        # Fallback to version 142 based on the error message
+        return 142
+
 def setup_driver():
     """Sets up the undetected Chrome driver with download and headless preferences."""
     print("Setting up Chrome driver...")
+
+    # Get the Chrome version from registry
+    chrome_version = get_chrome_version()
+
     chrome_options = uc.ChromeOptions()
 
     # Configure Chrome to download files automatically to our specified directory
@@ -47,8 +67,9 @@ def setup_driver():
     else:
         print("Running in headful mode (browser will be visible).")
 
-    # Initialize the driver
-    driver = uc.Chrome(options=chrome_options)
+    # Initialize the driver with explicit Chrome version
+    print(f"Initializing ChromeDriver for Chrome version {chrome_version}...")
+    driver = uc.Chrome(options=chrome_options, version_main=chrome_version, use_subprocess=True)
     return driver
 
 def handle_popup(driver):
